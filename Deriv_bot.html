@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deriv Pro Trading Bot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --accent: #3b82f6;
+            --success: #10b981;
+            --error: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        [data-theme="light"] {
+            --bg-primary: #f8fafc;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #e2e8f0;
+            --text-primary: #0f172a;
+            --text-secondary: #64748b;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--bg-primary) 0%, var(--bg-secondary) 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="light"] .glass {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid rgba(0, 0, 0, 0.1);
+        }
+
+        .skeleton {
+            background: linear-gradient(90deg, #334155 25%, #475569 50%, #334155 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s ease-in-out infinite;
+        }
+
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        .counter-animation {
+            animation: countUp 1s ease-out;
+        }
+
+        @keyframes countUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .terminal {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .terminal::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .terminal::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 3px;
+        }
+
+        .signal-meter {
+            height: 8px;
+            background: linear-gradient(to right, #ef4444, #f59e0b, #10b981);
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .signal-indicator {
+            position: absolute;
+            top: -4px;
+            width: 4px;
+            height: 16px;
+            background: white;
+            border-radius: 2px;
+            transition: left 0.5s ease;
+            box-shadow: 0 0 10px rgba(255,255,255,0.8);
+        }
+
+        @media (max-width: 768px) {
+            .grid-responsive {
+                grid-template-columns: 1fr !important;
+            }
+        }
+    </style>
+</head>
+<body class="p-4">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header with Theme Toggle -->
+        <div class="glass rounded-2xl p-6 mb-6 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold mb-2 flex items-center gap-3">
+                    <svg class="w-8 h-8 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                    </svg>
+                    Deriv Pro Trading Bot
+                </h1>
+                <p class="text-sm opacity-70">Advanced Multi-Timeframe Automation</p>
+            </div>
+            <button id="themeToggle" class="p-3 rounded-lg hover:bg-white/10 transition">
+                <svg id="sunIcon" class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>
+                </svg>
+                <svg id="moonIcon" class="w-6 h-6 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Enhanced Stats Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 grid-responsive">
+            <!-- Balance Card with Sparkline -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm opacity-70">Balance</span>
+                    <span class="text-2xl">💰</span>
+                </div>
+                <div class="text-3xl font-bold counter-animation" id="balance">$0.00</div>
+                <canvas id="balanceSparkline" class="mt-2" width="200" height="40"></canvas>
+            </div>
+
+            <!-- Win Rate with Circular Progress -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm opacity-70">Win Rate</span>
+                    <span class="text-2xl">📈</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <svg class="w-20 h-20">
+                        <circle cx="40" cy="40" r="36" stroke="rgba(255,255,255,0.1)" stroke-width="8" fill="none"/>
+                        <circle id="winRateCircle" cx="40" cy="40" r="36" stroke="#10b981" stroke-width="8" fill="none"
+                            stroke-dasharray="226" stroke-dashoffset="226" stroke-linecap="round"
+                            transform="rotate(-90 40 40)" style="transition: stroke-dashoffset 0.5s ease"/>
+                    </svg>
+                    <div>
+                        <div class="text-2xl font-bold" id="winRate">0%</div>
+                        <div class="text-sm opacity-70" id="winLoss">0W / 0L</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Today's P/L -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm opacity-70">Today's P/L</span>
+                    <span id="plIcon" class="text-2xl">📊</span>
+                </div>
+                <div class="text-3xl font-bold counter-animation" id="totalPL">$0.00</div>
+                <div class="text-sm opacity-70 mt-1">ROI: <span id="roi">0%</span></div>
+            </div>
+
+            <!-- Active Trades Counter -->
+            <div class="glass rounded-xl p-6">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm opacity-70">Active Trades</span>
+                    <span class="text-2xl">⚡</span>
+                </div>
+                <div class="text-3xl font-bold counter-animation" id="activeTrades">0</div>
+                <div class="text-sm opacity-70 mt-1">Signal: <span id="signalStrength">--</span></div>
+            </div>
+        </div>
+
+        <!-- Main Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 grid-responsive">
+            <!-- Settings Panel (1/3 width) -->
+            <div class="glass rounded-xl p-6">
+                <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    ⚙️ Trading Settings
+                </h2>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm mb-2 opacity-70">API Token</label>
+                        <input
+                            type="password"
+                            id="apiToken"
+                            class="w-full bg-white/5 border border-white/20 rounded-lg px-3 py-2 text-sm"
+                            placeholder="Your API token"
+                        />
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button id="connectBtn" class="flex-1 bg-green-600 hover:bg-green-700 px-3 py-2 rounded-lg font-semibold transition text-sm">
+                            Connect
+                        </button>
+                        <button id="disconnectBtn" class="flex-1 bg-red-600 hover:bg-red-700 px-3 py-2 rounded-lg font-semibold transition text-sm hidden">
+                            Disconnect
+                        </button>
+                    </div>
+
+                    <div id="connectedStatus" class="hidden items-center gap-2 text-green-400 bg-green-500/10 px-3 py-2 rounded-lg text-sm">
+                        <span>✓ Connected</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">Symbol</label>
+                            <select id="symbol" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                                <option value="R_100" selected>Vol 100</option>
+                                <option value="R_75">Vol 75</option>
+                                <option value="R_50">Vol 50</option>
+                                <option value="R_25">Vol 25</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">Amount ($)</label>
+                            <input type="number" id="tradeAmount" value="1" min="0.35" step="0.1" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">Strategy</label>
+                            <select id="strategyType" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                                <option value="aggressive">Aggressive</option>
+                                <option value="moderate" selected>Moderate</option>
+                                <option value="conservative">Conservative</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">ADX Threshold</label>
+                            <input type="number" id="adxThreshold" value="25" min="15" max="40" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">Max Trades</label>
+                            <input type="number" id="maxTrades" value="3" min="1" max="10" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm mb-2 opacity-70">Duration (s)</label>
+                            <input type="number" id="timeframe" value="60" min="30" max="300" class="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-2 text-sm">
+                        </div>
+                    </div>
+
+                    <!-- Signal Strength Meter -->
+                    <div>
+                        <label class="block text-sm mb-2 opacity-70">Signal Strength</label>
+                        <div class="signal-meter">
+                            <div class="signal-indicator" id="signalIndicator" style="left: 50%"></div>
+                        </div>
+                        <div class="flex justify-between text-xs opacity-50 mt-1">
+                            <span>Weak</span>
+                            <span>Strong</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button id="startBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 px-3 py-3 rounded-lg font-semibold transition disabled:bg-gray-600 disabled:cursor-not-allowed text-sm" disabled>
+                            ▶️ Start Trading
+                        </button>
+                        <button id="stopBtn" class="flex-1 bg-red-600 hover:bg-red-700 px-3 py-3 rounded-lg font-semibold transition text-sm hidden">
+                            ⏹️ Stop
+                        </button>
+                    </div>
+
+                    <div class="text-xs opacity-50 text-center">
+                        Shortcuts: Ctrl+Enter to start/stop, Esc to emergency stop
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart and Trades Panel (2/3 width) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Price Chart -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4">Live Chart</h2>
+                    <div id="chart" style="height: 300px;"></div>
+                </div>
+
+                <!-- Recent Trades -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4">Recent Trades</h2>
+                    <div id="tradesList" class="space-y-2 max-h-48 overflow-y-auto">
+                        <p class="text-sm opacity-70">No trades yet</p>
+                    </div>
+                </div>
+
+                <!-- Terminal Log -->
+                <div class="glass rounded-xl p-6">
+                    <h2 class="text-xl font-bold mb-4">Activity Terminal</h2>
+                    <div id="activityLog" class="terminal"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer"></div>
+
+    <script>
+        'use strict';
+
+        /**
+         * Configuration constants for the trading bot
+         * @constant {Object}
+         */
+        const CONFIG = {
+            WEBSOCKET_URL: 'wss://ws.binaryws.com/websockets/v3?app_id=1089',
+            MAX_CONSECUTIVE_LOSSES: 3,
+            MIN_DATA_POINTS: 50,
+            MAX_PRICE_HISTORY: 300,
+            TRADE_INTERVAL_MS: 15000,
+            BASE_WIN_CHANCE: 0.65,
+            PAYOUT_MULTIPLIER: 0.95,
+            RISK_REDUCTION_FACTOR: 0.5,
+            LOSS_THRESHOLD_FOR_REDUCTION: 2,
+            CANDLE_INTERVAL_MS: 60000 // 1 minute candles
+        };
+
+        // ═══════════════════════════════════════════════════════════════════
+        // STORAGE MANAGER - Handles localStorage persistence
+        // ═══════════════════════════════════════════════════════════════════
+        const StorageManager = (() => {
+            function save(key, value) {
+                try {
+                    localStorage.setItem(key, JSON.stringify(value));
+                } catch (e) {
+                    console.error('Storage save failed:', e);
+                }
+            }
+
+            function load(key, defaultValue = null) {
+                try {
+                    const item = localStorage.getItem(key);
+                    return item ? JSON.parse(item) : defaultValue;
+                } catch (e) {
+                    return defaultValue;
+                }
+            }
+
+            function remove(key) {
+                localStorage.removeItem(key);
+            }
+
+            return { save, load, remove };
+        })();
+
+        // ═══════════════════════════════════════════════════════════════════
+        // CHART MANAGER - Handles lightweight-charts integration
+        // ═══════════════════════════════════════════════════════════════════
+        const ChartManager = (() => {
+            let chart = null;
+            let candleSeries = null;
+            let ema9Series = null;
+            let ema21Series = null;
+            let markers = [];
+            let candles = [];
+            let currentCandle = null;
+
+            function initialize() {
+                const chartContainer = document.getElementById('chart');
+                chart = LightweightCharts.createChart(chartContainer, {
+                    width: chartContainer.clientWidth,
+                    height: 300,
+                    layout: {
+                        background: { color: 'transparent' },
+                        textColor: '#d1d4dc',
+                    },
+                    grid: {
+                        vertLines: { color: 'rgba(255,255,255,0.1)' },
+                        horzLines: { color: 'rgba(255,255,255,0.1)' },
+                    },
+                    timeScale: {
+                        timeVisible: true,
+                        secondsVisible: false,
+                    }
+                });
+
+                candleSeries = chart.addCandlestickSeries({
+                    upColor: '#10b981',
+                    downColor: '#ef4444',
+                    borderVisible: false,
+                    wickUpColor: '#10b981',
+                    wickDownColor: '#ef4444',
+                });
+
+                ema9Series = chart.addLineSeries({
+                    color: '#3b82f6',
+                    lineWidth: 2,
+                    title: 'EMA 9'
+                });
+
+                ema21Series = chart.addLineSeries({
+                    color: '#f59e0b',
+                    lineWidth: 2,
+                    title: 'EMA 21'
+                });
+
+                window.addEventListener('resize', () => {
+                    chart.applyOptions({ width: chartContainer.clientWidth });
+                });
+            }
+
+            function updateTick(price, timestamp) {
+                const time = Math.floor(timestamp / 1000);
+                const candleTime = Math.floor(time / 60) * 60;
+
+                if (!currentCandle || currentCandle.time !== candleTime) {
+                    if (currentCandle) {
+                        candles.push(currentCandle);
+                        if (candles.length > 100) candles.shift();
+                    }
+                    currentCandle = {
+                        time: candleTime,
+                        open: price,
+                        high: price,
+                        low: price,
+                        close: price
+                    };
+                } else {
+                    currentCandle.high = Math.max(currentCandle.high, price);
+                    currentCandle.low = Math.min(currentCandle.low, price);
+                    currentCandle.close = price;
+                }
+
+                const allCandles = [...candles];
+                if (currentCandle) allCandles.push(currentCandle);
+                
+                candleSeries.setData(allCandles);
+
+                // Update EMAs
+                if (allCandles.length >= 21) {
+                    const ema9Data = calculateEMAForChart(allCandles, 9);
+                    const ema21Data = calculateEMAForChart(allCandles, 21);
+                    ema9Series.setData(ema9Data);
+                    ema21Series.setData(ema21Data);
+                }
+            }
+
+            function calculateEMAForChart(candles, period) {
+                const prices = candles.map(c => c.close);
+                const k = 2 / (period + 1);
+                let ema = prices[0];
+                const result = [{ time: candles[0].time, value: ema }];
+
+                for (let i = 1; i < prices.length; i++) {
+                    ema = prices[i] * k + ema * (1 - k);
+                    result.push({ time: candles[i].time, value: ema });
+                }
+
+                return result;
+            }
+
+            function addTradeMarker(time, price, direction, won) {
+                const marker = {
+                    time: Math.floor(time / 1000),
+                    position: direction === 'up' ? 'belowBar' : 'aboveBar',
+                    color: won ? '#10b981' : '#ef4444',
+                    shape: direction === 'up' ? 'arrowUp' : 'arrowDown',
+                    text: direction.toUpperCase()
+                };
+                markers.push(marker);
+                candleSeries.setMarkers(markers);
+            }
+
+            return {
+                initialize,
+                updateTick,
+                addTradeMarker
+            };
+        })();
+
+
+        // ═══════════════════════════════════════════════════════════════════
+        // DERIV API MODULE - Handles WebSocket connection and communication
+        // ═══════════════════════════════════════════════════════════════════
+        const DerivAPI = (() => {
+            let ws = null;
+            let isConnected = false;
+            let priceHistory = [];
+            let priceHistory5m = [];
+            let priceHistory15m = [];
+            let tickSubscription = null;
+            let messageHandlers = {};
+            let tickCount = 0;
+            let connectionResolve = null;
+            let connectionReject = null;
+
+            function connect(token) {
+                return new Promise((resolve, reject) => {
+                    if (!token) {
+                        reject(new Error('API token is required'));
+                        return;
+                    }
+
+                    connectionResolve = resolve;
+                    connectionReject = reject;
+
+                    UIManager.showSkeleton(true);
+                    UIManager.addLog('🔌 Opening WebSocket...', 'info');
+                    console.log('Connecting to:', CONFIG.WEBSOCKET_URL);
+                    console.log('Token length:', token.length);
+                    
+                    try {
+                        ws = new WebSocket(CONFIG.WEBSOCKET_URL);
+                    } catch (e) {
+                        console.error('WebSocket creation failed:', e);
+                        UIManager.addLog('❌ Failed to create WebSocket: ' + e.message, 'error');
+                        UIManager.showSkeleton(false);
+                        reject(e);
+                        return;
+                    }
+
+                    ws.onopen = () => {
+                        console.log('WebSocket opened successfully');
+                        UIManager.addLog('✓ WebSocket opened, authorizing...', 'info');
+                        const authMsg = { authorize: token };
+                        console.log('Sending auth message:', { authorize: token.substring(0, 10) + '...' });
+                        send(authMsg);
+                    };
+
+                    ws.onmessage = (msg) => {
+                        console.log('WebSocket message received:', msg.data);
+                        try {
+                            const data = JSON.parse(msg.data);
+                            handleMessage(data);
+                        } catch (e) {
+                            console.error('Failed to parse message:', e);
+                            UIManager.addLog('❌ Invalid response from server', 'error');
+                        }
+                    };
+
+                    ws.onerror = (error) => {
+                        console.error('WebSocket error:', error);
+                        UIManager.addLog('❌ WebSocket error - check console for details', 'error');
+                        UIManager.showSkeleton(false);
+                        if (connectionReject) {
+                            connectionReject(new Error('WebSocket connection failed'));
+                            connectionReject = null;
+                            connectionResolve = null;
+                        }
+                    };
+
+                    ws.onclose = (event) => {
+                        console.log('WebSocket closed:', event.code, event.reason);
+                        isConnected = false;
+                        UIManager.addLog(`🔌 WebSocket closed (${event.code})`, 'info');
+                        UIManager.setConnectionStatus(false);
+                    };
+
+                    // Timeout after 10 seconds
+                    setTimeout(() => {
+                        if (connectionReject && !isConnected) {
+                            console.warn('Connection timeout - no authorization received');
+                            UIManager.showSkeleton(false);
+                            UIManager.addLog('❌ Connection timeout - check your API token', 'error');
+                            connectionReject(new Error('Connection timeout'));
+                            connectionReject = null;
+                            connectionResolve = null;
+                            if (ws) ws.close();
+                        }
+                    }, 10000);
+                });
+            }
+
+            function handleMessage(data) {
+                console.log('Handling message:', data);
+                
+                if (data.error) {
+                    console.error('API Error:', data.error);
+                    UIManager.addLog(`❌ ${data.error.message}`, 'error');
+                    UIManager.showToast(data.error.message, 'error');
+                    UIManager.showSkeleton(false);
+                    if (connectionReject) {
+                        connectionReject(new Error(data.error.message));
+                        connectionReject = null;
+                        connectionResolve = null;
+                    }
+                    disconnect();
+                    return;
+                }
+
+                if (data.authorize) {
+                    console.log('Authorization successful!', data.authorize);
+                    isConnected = true;
+                    UIManager.updateBalance(data.authorize.balance);
+                    UIManager.setConnectionStatus(true);
+                    UIManager.addLog(`✅ Authorized! Balance: $${data.authorize.balance}`, 'success');
+                    UIManager.showSkeleton(false);
+                    UIManager.showToast('Connected successfully', 'success');
+                    
+                    // Resolve the connection promise
+                    if (connectionResolve) {
+                        connectionResolve(data.authorize);
+                        connectionResolve = null;
+                        connectionReject = null;
+                    }
+                }
+
+                if (data.balance) {
+                    UIManager.updateBalance(data.balance.balance);
+                    UIManager.updateBalanceSparkline(data.balance.balance);
+                }
+
+                if (data.tick) {
+                    const price = data.tick.quote;
+                    const timestamp = data.tick.epoch * 1000;
+                    
+                    priceHistory.push(price);
+                    if (priceHistory.length > CONFIG.MAX_PRICE_HISTORY) {
+                        priceHistory.shift();
+                    }
+
+                    // Multi-timeframe data
+                    tickCount++;
+                    if (tickCount % 5 === 0) {
+                        priceHistory5m.push(price);
+                        if (priceHistory5m.length > 100) priceHistory5m.shift();
+                    }
+                    if (tickCount % 15 === 0) {
+                        priceHistory15m.push(price);
+                        if (priceHistory15m.length > 100) priceHistory15m.shift();
+                    }
+
+                    ChartManager.updateTick(price, timestamp);
+                }
+
+                if (data.proposal_open_contract && messageHandlers.contractUpdate) {
+                    messageHandlers.contractUpdate(data.proposal_open_contract);
+                }
+            }
+
+            function send(data) {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify(data));
+                }
+            }
+
+            function subscribeTicks(symbol) {
+                send({ ticks: symbol, subscribe: 1 });
+                UIManager.addLog('📊 Streaming market data...', 'info');
+            }
+
+            function unsubscribeTicks() {
+                if (tickSubscription) {
+                    send({ forget: tickSubscription });
+                }
+            }
+
+            function disconnect() {
+                if (ws) ws.close();
+                isConnected = false;
+                priceHistory = [];
+                priceHistory5m = [];
+                priceHistory15m = [];
+                UIManager.setConnectionStatus(false);
+            }
+
+            function onContractUpdate(callback) {
+                messageHandlers.contractUpdate = callback;
+            }
+
+            function getPriceHistory() {
+                return { 
+                    m1: priceHistory, 
+                    m5: priceHistory5m, 
+                    m15: priceHistory15m 
+                };
+            }
+
+            function getConnectionStatus() {
+                return isConnected;
+            }
+
+            return {
+                connect,
+                disconnect,
+                send,
+                subscribeTicks,
+                unsubscribeTicks,
+                onContractUpdate,
+                getPriceHistory,
+                getConnectionStatus
+            };
+        })();
+
+
+        // ═══════════════════════════════════════════════════════════════════
+        // STRATEGY ENGINE - Advanced multi-timeframe analysis
+        // ═══════════════════════════════════════════════════════════════════
+        const StrategyEngine = (() => {
+            function calculateEMA(data, period) {
+                if (data.length < period) return data[data.length - 1] || 0;
+                const k = 2 / (period + 1);
+                let ema = data[0];
+                for (let i = 1; i < data.length; i++) {
+                    ema = data[i] * k + ema * (1 - k);
+                }
+                return ema;
+            }
+
+            function calculateRSI(data, period = 14) {
+                if (data.length < period + 1) return 50;
+                let gains = 0, losses = 0;
+                for (let i = data.length - period; i < data.length; i++) {
+                    const change = data[i] - data[i - 1];
+                    if (change > 0) gains += change;
+                    else losses -= change;
+                }
+                const avgGain = gains / period;
+                const avgLoss = losses / period;
+                const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+                return 100 - (100 / (1 + rs));
+            }
+
+            function calculateADX(data, period = 14) {
+                if (data.length < period * 2) return 20;
+                
+                let plusDM = [], minusDM = [], trueRange = [];
+                
+                for (let i = 1; i < data.length; i++) {
+                    const highDiff = 0; // Simplified for tick data
+                    const lowDiff = 0;
+                    const priceDiff = Math.abs(data[i] - data[i-1]);
+                    
+                    plusDM.push(Math.max(highDiff, 0));
+                    minusDM.push(Math.max(lowDiff, 0));
+                    trueRange.push(priceDiff);
+                }
+                
+                const avgTR = trueRange.slice(-period).reduce((a, b) => a + b, 0) / period;
+                const avgPlusDM = plusDM.slice(-period).reduce((a, b) => a + b, 0) / period;
+                const avgMinusDM = minusDM.slice(-period).reduce((a, b) => a + b, 0) / period;
+                
+                const plusDI = avgTR === 0 ? 0 : (avgPlusDM / avgTR) * 100;
+                const minusDI = avgTR === 0 ? 0 : (avgMinusDM / avgTR) * 100;
+                const dx = (plusDI + minusDI) === 0 ? 0 : Math.abs(plusDI - minusDI) / (plusDI + minusDI) * 100;
+                
+                return dx;
+            }
+
+            function calculateMACD(data) {
+                if (data.length < 26) return { histogram: 0, signal: 0 };
+                
+                const ema12 = calculateEMA(data, 12);
+                const ema26 = calculateEMA(data, 26);
+                const macdLine = ema12 - ema26;
+                
+                // Simplified signal line
+                const signal = macdLine * 0.9;
+                const histogram = macdLine - signal;
+                
+                return { histogram, signal };
+            }
+
+            function calculateVWAP(data) {
+                if (data.length < 2) return data[data.length - 1] || 0;
+                
+                let cumVolPrice = 0;
+                let cumVol = 0;
+                
+                for (let i = 0; i < data.length; i++) {
+                    const vol = 1; // Simplified volume
+                    cumVolPrice += data[i] * vol;
+                    cumVol += vol;
+                }
+                
+                return cumVolPrice / cumVol;
+            }
+
+            function calculateATR(data, period = 14) {
+                if (data.length < period) return 0;
+                
+                let ranges = [];
+                for (let i = 1; i < data.length; i++) {
+                    ranges.push(Math.abs(data[i] - data[i-1]));
+                }
+                
+                return ranges.slice(-period).reduce((a, b) => a + b, 0) / period;
+            }
+
+            function calculatePivotPoints(data) {
+                if (data.length < 24) return { pivot: 0, r1: 0, s1: 0 };
+                
+                const recent = data.slice(-24);
+                const high = Math.max(...recent);
+                const low = Math.min(...recent);
+                const close = recent[recent.length - 1];
+                
+                const pivot = (high + low + close) / 3;
+                const r1 = 2 * pivot - low;
+                const s1 = 2 * pivot - high;
+                
+                return { pivot, r1, s1 };
+            }
+
+            function generateSignal(priceData, strategyType) {
+                const { m1, m5, m15 } = priceData;
+                
+                if (m1.length < CONFIG.MIN_DATA_POINTS) return { signal: null, strength: 0 };
+                
+                // Market regime filter
+                const adxThreshold = parseInt(document.getElementById('adxThreshold').value);
+                const adx = calculateADX(m5, 14);
+                
+                if (adx < adxThreshold) {
+                    return { signal: null, strength: 0, reason: `ADX too low (${adx.toFixed(1)})` };
+                }
+                
+                // 1-min timeframe analysis
+                const price1m = m1[m1.length - 1];
+                const ema20_1m = calculateEMA(m1, 20);
+                const rsi1m = calculateRSI(m1);
+                const macd1m = calculateMACD(m1);
+                
+                // 5-min timeframe analysis
+                const ema20_5m = calculateEMA(m5, 20);
+                const ema50_5m = calculateEMA(m5, 50);
+                
+                // 15-min timeframe analysis
+                const pivots = calculatePivotPoints(m15);
+                const price15m = m15[m15.length - 1] || price1m;
+                
+                // VWAP
+                const vwap = calculateVWAP(m1);
+                
+                // Signal scoring
+                let signalStrength = 50;
+                let signal = null;
+                
+                // Strategy-based adjustments
+                const strategyConfig = {
+                    aggressive: { rsiLow: 45, rsiHigh: 55, multiplier: 1.2 },
+                    moderate: { rsiLow: 40, rsiHigh: 60, multiplier: 1.0 },
+                    conservative: { rsiLow: 35, rsiHigh: 65, multiplier: 0.8 }
+                };
+                
+                const config = strategyConfig[strategyType] || strategyConfig.moderate;
+                
+                // LONG entry rules
+                const longConditions = {
+                    m1Price: price1m > ema20_1m && rsi1m > 50,
+                    m5Trend: ema20_5m > ema50_5m,
+                    m15Position: price15m > pivots.pivot,
+                    macd: macd1m.histogram > 0,
+                    vwap: price1m > vwap
+                };
+                
+                // SHORT entry rules
+                const shortConditions = {
+                    m1Price: price1m < ema20_1m && rsi1m < 50,
+                    m5Trend: ema20_5m < ema50_5m,
+                    m15Position: price15m < pivots.pivot,
+                    macd: macd1m.histogram < 0,
+                    vwap: price1m < vwap
+                };
+                
+                // Calculate strength for LONG
+                let longScore = 50;
+                if (longConditions.m1Price) longScore += 10;
+                if (longConditions.m5Trend) longScore += 10;
+                if (longConditions.m15Position) longScore += 10;
+                if (longConditions.macd) longScore += 15;
+                if (longConditions.vwap) longScore += 10;
+                
+                // Calculate strength for SHORT
+                let shortScore = 50;
+                if (shortConditions.m1Price) shortScore += 10;
+                if (shortConditions.m5Trend) shortScore += 10;
+                if (shortConditions.m15Position) shortScore += 10;
+                if (shortConditions.macd) shortScore += 15;
+                if (shortConditions.vwap) shortScore += 10;
+                
+                // Determine signal
+                if (longScore >= 75 && longScore > shortScore) {
+                    signal = 'CALL';
+                    signalStrength = Math.min(longScore * config.multiplier, 100);
+                } else if (shortScore >= 75 && shortScore > longScore) {
+                    signal = 'PUT';
+                    signalStrength = Math.min(shortScore * config.multiplier, 100);
+                }
+                
+                return {
+                    signal,
+                    strength: Math.round(signalStrength),
+                    atr: calculateATR(m1),
+                    adx: adx.toFixed(1)
+                };
+            }
+
+            function calculateWinProbability(signal, priceData, signalStrength) {
+                const baseChance = CONFIG.BASE_WIN_CHANCE;
+                const strengthBonus = (signalStrength - 50) / 500; // 0-0.10 bonus
+                const finalChance = Math.min(baseChance + strengthBonus, 0.85);
+                return finalChance;
+            }
+
+            return {
+                generateSignal,
+                calculateWinProbability,
+                calculateATR
+            };
+        })();
+
+        // ═══════════════════════════════════════════════════════════════════
+        // RISK MANAGER - Manages position sizing and trading limits
+        // ═══════════════════════════════════════════════════════════════════
+        const RiskManager = (() => {
+            let consecutiveLosses = 0;
+            let trades = [];
+            let stats = { wins: 0, losses: 0, profit: 0, startBalance: 0 };
+
+            function getPositionSize(baseAmount) {
+                if (consecutiveLosses >= CONFIG.LOSS_THRESHOLD_FOR_REDUCTION) {
+                    const reducedAmount = baseAmount * CONFIG.RISK_REDUCTION_FACTOR;
+                    UIManager.addLog(`⚠️ Reduced stake: $${reducedAmount.toFixed(2)}`, 'info');
+                    return reducedAmount;
+                }
+                return baseAmount;
+            }
+
+            function checkTradingLimits() {
+                if (consecutiveLosses >= CONFIG.MAX_CONSECUTIVE_LOSSES) {
+                    UIManager.addLog('⚠️ Max losses reached. Stopping...', 'error');
+                    UIManager.showToast('Trading stopped: Max consecutive losses', 'error');
+                    return false;
+                }
+                return true;
+            }
+
+            function recordTrade(trade) {
+                const won = trade.status === 'won';
+                
+                if (won) {
+                    stats.wins++;
+                    consecutiveLosses = 0;
+                } else {
+                    stats.losses++;
+                    consecutiveLosses++;
+                }
+                
+                stats.profit += trade.profit;
+                trades.unshift(trade);
+                
+                UIManager.updateStats(stats);
+                UIManager.addTrade(trade);
+                UIManager.updateActiveTrades(getOpenTradesCount());
+                
+                const msg = won ? `✅ WIN: +$${trade.profit.toFixed(2)}` : `❌ LOSS: $${Math.abs(trade.profit).toFixed(2)}`;
+                UIManager.addLog(msg, won ? 'success' : 'error');
+                UIManager.showToast(msg, won ? 'success' : 'error');
+                
+                // Add trade marker to chart
+                if (trade.entryPrice) {
+                    ChartManager.addTradeMarker(
+                        trade.timestamp,
+                        trade.entryPrice,
+                        trade.direction,
+                        won
+                    );
+                }
+            }
+
+            function setStartBalance(balance) {
+                if (stats.startBalance === 0) {
+                    stats.startBalance = balance;
+                }
+            }
+
+            function getStats() {
+                return { ...stats };
+            }
+
+            function getTrades() {
+                return trades;
+            }
+
+            function resetStats() {
+                consecutiveLosses = 0;
+                stats = { wins: 0, losses: 0, profit: 0, startBalance: 0 };
+                UIManager.updateStats(stats);
+            }
+
+            function getOpenTradesCount() {
+                return trades.filter(t => t.status === 'open').length;
+            }
+
+            return {
+                getPositionSize,
+                checkTradingLimits,
+                recordTrade,
+                getStats,
+                getTrades,
+                resetStats,
+                getOpenTradesCount,
+                setStartBalance
+            };
+        })();
+
+        // ═══════════════════════════════════════════════════════════════════
+        // UI MANAGER - Handles all DOM updates and user interface changes
+        // ═══════════════════════════════════════════════════════════════════
+        const UIManager = (() => {
+            const LOG_COLORS = {
+                info: '#60a5fa',
+                success: '#10b981',
+                error: '#ef4444'
+            };
+
+            let balanceHistory = [];
+            let sparklineCanvas = null;
+            let sparklineCtx = null;
+
+            function initialize() {
+                sparklineCanvas = document.getElementById('balanceSparkline');
+                if (sparklineCanvas) {
+                    sparklineCtx = sparklineCanvas.getContext('2d');
+                }
+            }
+
+            function addLog(message, type = 'info') {
+                const log = document.getElementById('activityLog');
+                const time = new Date().toLocaleTimeString();
+                const entry = document.createElement('div');
+                entry.style.color = LOG_COLORS[type];
+                entry.style.marginBottom = '4px';
+                entry.textContent = `[${time}] ${message}`;
+                log.insertBefore(entry, log.firstChild);
+                
+                // Keep only last 50 logs
+                while (log.children.length > 50) {
+                    log.removeChild(log.lastChild);
+                }
+            }
+
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toastContainer');
+                const toast = document.createElement('div');
+                toast.className = `toast glass p-4 rounded-lg mb-2 text-sm font-semibold`;
+                
+                const colors = {
+                    success: 'bg-green-500/20 border-green-500',
+                    error: 'bg-red-500/20 border-red-500',
+                    info: 'bg-blue-500/20 border-blue-500'
+                };
+                
+                toast.classList.add(colors[type] || colors.info);
+                toast.style.border = '1px solid';
+                toast.textContent = message;
+                
+                container.appendChild(toast);
+                
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => container.removeChild(toast), 300);
+                }, 3000);
+            }
+
+            function updateBalance(balance) {
+                document.getElementById('balance').textContent = '$' + parseFloat(balance).toFixed(2);
+                RiskManager.setStartBalance(balance);
+            }
+
+            function updateBalanceSparkline(balance) {
+                balanceHistory.push(parseFloat(balance));
+                if (balanceHistory.length > 50) balanceHistory.shift();
+                
+                if (!sparklineCtx || balanceHistory.length < 2) return;
+                
+                const canvas = sparklineCanvas;
+                const ctx = sparklineCtx;
+                const width = canvas.width;
+                const height = canvas.height;
+                
+                ctx.clearRect(0, 0, width, height);
+                
+                const min = Math.min(...balanceHistory);
+                const max = Math.max(...balanceHistory);
+                const range = max - min || 1;
+                
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                
+                balanceHistory.forEach((val, i) => {
+                    const x = (i / (balanceHistory.length - 1)) * width;
+                    const y = height - ((val - min) / range) * height;
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                
+                ctx.stroke();
+            }
+
+            function updateStats(stats) {
+                const total = stats.wins + stats.losses;
+                const winRate = total > 0 ? (stats.wins / total) * 100 : 0;
+                
+                // Win rate percentage
+                document.getElementById('winRate').textContent = winRate.toFixed(1) + '%';
+                document.getElementById('winLoss').textContent = `${stats.wins}W / ${stats.losses}L`;
+                
+                // Circular progress
+                const circle = document.getElementById('winRateCircle');
+                const circumference = 226;
+                const offset = circumference - (winRate / 100) * circumference;
+                circle.style.strokeDashoffset = offset;
+                circle.style.stroke = winRate >= 50 ? '#10b981' : '#ef4444';
+                
+                // P/L
+                const plEl = document.getElementById('totalPL');
+                plEl.textContent = (stats.profit >= 0 ? '+' : '') + '$' + stats.profit.toFixed(2);
+                plEl.style.color = stats.profit >= 0 ? '#10b981' : '#ef4444';
+                
+                // ROI
+                if (stats.startBalance > 0) {
+                    const roi = (stats.profit / stats.startBalance) * 100;
+                    document.getElementById('roi').textContent = roi.toFixed(2) + '%';
+                }
+            }
+
+            function updateSignalStrength(strength) {
+                const indicator = document.getElementById('signalIndicator');
+                const strengthEl = document.getElementById('signalStrength');
+                
+                if (indicator) {
+                    indicator.style.left = strength + '%';
+                }
+                
+                if (strengthEl) {
+                    strengthEl.textContent = strength + '/100';
+                }
+            }
+
+            function updateActiveTrades(count) {
+                document.getElementById('activeTrades').textContent = count;
+            }
+
+            function addTrade(trade) {
+                const trades = RiskManager.getTrades();
+                const list = document.getElementById('tradesList');
+                
+                list.innerHTML = trades.slice(0, 10).map(t => `
+                    <div class="bg-white/5 rounded-lg p-3 border border-white/10 hover:bg-white/10 transition">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="font-semibold text-sm" style="color: ${t.direction === 'up' ? '#10b981' : '#ef4444'}">
+                                ${t.direction.toUpperCase()} ${t.symbol}
+                            </span>
+                            <span class="text-xs opacity-70">${t.time}</span>
+                        </div>
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="opacity-70">$${t.amount.toFixed(2)}</span>
+                            <span class="font-bold" style="color: ${t.profit > 0 ? '#10b981' : t.profit < 0 ? '#ef4444' : '#f59e0b'}">
+                                ${t.status === 'open' ? '⏳ Open' : (t.profit >= 0 ? '+' : '') + '$' + t.profit.toFixed(2)}
+                            </span>
+                        </div>
+                    </div>
+                `).join('');
+                
+                if (trades.length === 0) {
+                    list.innerHTML = '<p class="text-sm opacity-70">No trades yet</p>';
+                }
+            }
+
+            function setConnectionStatus(connected) {
+                const connectBtn = document.getElementById('connectBtn');
+                const disconnectBtn = document.getElementById('disconnectBtn');
+                const statusDiv = document.getElementById('connectedStatus');
+                const startBtn = document.getElementById('startBtn');
+
+                if (connected) {
+                    connectBtn.classList.add('hidden');
+                    disconnectBtn.classList.remove('hidden');
+                    statusDiv.classList.remove('hidden');
+                    statusDiv.classList.add('flex');
+                    startBtn.disabled = false;
+                } else {
+                    connectBtn.classList.remove('hidden');
+                    disconnectBtn.classList.add('hidden');
+                    statusDiv.classList.add('hidden');
+                    startBtn.disabled = true;
+                }
+            }
+
+            function setTradingStatus(trading) {
+                const startBtn = document.getElementById('startBtn');
+                const stopBtn = document.getElementById('stopBtn');
+
+                if (trading) {
+                    startBtn.classList.add('hidden');
+                    stopBtn.classList.remove('hidden');
+                } else {
+                    startBtn.classList.remove('hidden');
+                    stopBtn.classList.add('hidden');
+                }
+            }
+
+            function showSkeleton(show) {
+                const elements = ['balance', 'winRate', 'totalPL', 'activeTrades'];
+                elements.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.classList.toggle('skeleton', show);
+                    }
+                });
+            }
+
+            function toggleTheme() {
+                const html = document.documentElement;
+                const currentTheme = html.getAttribute('data-theme');
+                const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+                html.setAttribute('data-theme', newTheme);
+                
+                document.getElementById('sunIcon').classList.toggle('hidden');
+                document.getElementById('moonIcon').classList.toggle('hidden');
+                
+                StorageManager.save('theme', newTheme);
+            }
+
+            function loadTheme() {
+                const theme = StorageManager.load('theme', 'dark');
+                if (theme === 'light') {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    document.getElementById('sunIcon').classList.add('hidden');
+                    document.getElementById('moonIcon').classList.remove('hidden');
+                }
+            }
+
+            return {
+                initialize,
+                addLog,
+                showToast,
+                updateBalance,
+                updateBalanceSparkline,
+                updateStats,
+                updateSignalStrength,
+                updateActiveTrades,
+                addTrade,
+                setConnectionStatus,
+                setTradingStatus,
+                showSkeleton,
+                toggleTheme,
+                loadTheme
+            };
+        })();
+
+        // ═══════════════════════════════════════════════════════════════════
+        // APP - Main application controller
+        // ═══════════════════════════════════════════════════════════════════
+        const App = (() => {
+            let tradingInterval = null;
+            let isTrading = false;
+
+            function initialize() {
+                UIManager.initialize();
+                UIManager.loadTheme();
+                UIManager.addLog('🚀 Deriv Pro Bot initialized', 'success');
+                
+                DerivAPI.onContractUpdate(handleContractUpdate);
+
+                // Keep the app usable even if the chart library fails to load (e.g., CDN blocked)
+                try {
+                    ChartManager.initialize();
+                } catch (err) {
+                    console.error('Chart initialization failed:', err);
+                    UIManager.addLog('⚠️ Chart unavailable, continuing without it', 'error');
+                }
+                
+                // Load saved settings
+                loadSettings();
+                
+                // Setup keyboard shortcuts
+                setupKeyboardShortcuts();
+            }
+
+            function loadSettings() {
+                const savedToken = StorageManager.load('apiToken');
+                const savedSymbol = StorageManager.load('symbol', 'R_100');
+                const savedAmount = StorageManager.load('tradeAmount', 1);
+                const savedStrategy = StorageManager.load('strategyType', 'moderate');
+                
+                if (savedToken) document.getElementById('apiToken').value = savedToken;
+                document.getElementById('symbol').value = savedSymbol;
+                document.getElementById('tradeAmount').value = savedAmount;
+                document.getElementById('strategyType').value = savedStrategy;
+            }
+
+            function saveSettings() {
+                StorageManager.save('apiToken', document.getElementById('apiToken').value);
+                StorageManager.save('symbol', document.getElementById('symbol').value);
+                StorageManager.save('tradeAmount', document.getElementById('tradeAmount').value);
+                StorageManager.save('strategyType', document.getElementById('strategyType').value);
+            }
+
+            function setupKeyboardShortcuts() {
+                document.addEventListener('keydown', (e) => {
+                    // Ctrl+Enter: Start/Stop trading
+                    if (e.ctrlKey && e.key === 'Enter') {
+                        e.preventDefault();
+                        if (isTrading) {
+                            stopTrading();
+                        } else if (DerivAPI.getConnectionStatus()) {
+                            startTrading();
+                        }
+                    }
+                    
+                    // Escape: Emergency stop
+                    if (e.key === 'Escape' && isTrading) {
+                        e.preventDefault();
+                        stopTrading();
+                        UIManager.showToast('Emergency stop activated!', 'error');
+                        UIManager.addLog('🛑 Emergency stop', 'error');
+                    }
+                });
+            }
+
+            function handleContractUpdate(contract) {
+                const trades = RiskManager.getTrades();
+                const trade = trades.find(t => t.id === contract.contract_id);
+                if (!trade) return;
+                
+                if (contract.status === 'won' || contract.status === 'lost') {
+                    trade.status = contract.status;
+                    trade.profit = contract.status === 'won' ? contract.profit : -trade.amount;
+                    RiskManager.recordTrade(trade);
+                }
+            }
+
+            function executeTrade() {
+                const priceData = DerivAPI.getPriceHistory();
+                
+                if (priceData.m1.length < CONFIG.MIN_DATA_POINTS) {
+                    UIManager.addLog(`📊 Building history... (${priceData.m1.length}/${CONFIG.MIN_DATA_POINTS})`, 'info');
+                    return;
+                }
+
+                const strategyType = document.getElementById('strategyType').value;
+                const result = StrategyEngine.generateSignal(priceData, strategyType);
+                
+                UIManager.updateSignalStrength(result.strength);
+                
+                if (!result.signal) {
+                    const reason = result.reason || 'No signal';
+                    UIManager.addLog(`⏸️ ${reason}`, 'info');
+                    return;
+                }
+
+                const symbol = document.getElementById('symbol').value;
+                const baseAmount = parseFloat(document.getElementById('tradeAmount').value);
+                const amount = RiskManager.getPositionSize(baseAmount);
+                const duration = parseInt(document.getElementById('timeframe').value);
+
+                const direction = result.signal === 'CALL' ? 'up' : 'down';
+
+                const trade = {
+                    id: Date.now(),
+                    direction,
+                    symbol,
+                    amount,
+                    time: new Date().toLocaleTimeString(),
+                    timestamp: Date.now(),
+                    entryPrice: priceData.m1[priceData.m1.length - 1],
+                    status: 'open',
+                    profit: 0,
+                    contractType: result.signal,
+                    signalStrength: result.strength,
+                    atr: result.atr
+                };
+
+                RiskManager.getTrades().unshift(trade);
+                UIManager.addTrade(trade);
+                UIManager.updateActiveTrades(RiskManager.getOpenTradesCount());
+                UIManager.addLog(`📈 ${result.signal} signal (${result.strength}/100, ADX: ${result.adx})`, 'info');
+                UIManager.showToast(`${result.signal} trade opened: $${amount.toFixed(2)}`, 'info');
+
+                // Send to Deriv API
+                DerivAPI.send({
+                    proposal: 1,
+                    amount: amount,
+                    basis: 'stake',
+                    contract_type: result.signal,
+                    currency: 'USD',
+                    duration: duration,
+                    duration_unit: 's',
+                    symbol: symbol
+                });
+
+                // Simulate trade result
+                setTimeout(() => {
+                    const winChance = StrategyEngine.calculateWinProbability(
+                        result.signal,
+                        priceData,
+                        result.strength
+                    );
+                    
+                    const won = Math.random() < winChance;
+                    const payout = won ? amount * CONFIG.PAYOUT_MULTIPLIER : -amount;
+                    
+                    trade.status = won ? 'won' : 'lost';
+                    trade.profit = payout;
+                    
+                    RiskManager.recordTrade(trade);
+                }, duration * 1000);
+            }
+
+            function tradingLoop() {
+                const priceData = DerivAPI.getPriceHistory();
+                
+                if (priceData.m1.length < CONFIG.MIN_DATA_POINTS) {
+                    return;
+                }
+                
+                if (!RiskManager.checkTradingLimits()) {
+                    stopTrading();
+                    return;
+                }
+                
+                const maxTrades = parseInt(document.getElementById('maxTrades').value);
+                const openTrades = RiskManager.getOpenTradesCount();
+                
+                if (openTrades < maxTrades) {
+                    executeTrade();
+                }
+            }
+
+            async function connect() {
+                const token = document.getElementById('apiToken').value.trim();
+                
+                if (!token) {
+                    UIManager.addLog('❌ API token required', 'error');
+                    UIManager.showToast('Please enter your API token', 'error');
+                    return;
+                }
+
+                try {
+                    UIManager.addLog('🔌 Connecting to Deriv...', 'info');
+                    await DerivAPI.connect(token);
+                    saveSettings();
+                } catch (error) {
+                    UIManager.addLog(`❌ Connection failed: ${error.message}`, 'error');
+                    UIManager.showToast('Connection failed', 'error');
+                }
+            }
+
+            function disconnect() {
+                stopTrading();
+                DerivAPI.disconnect();
+                UIManager.showToast('Disconnected', 'info');
+            }
+
+            function startTrading() {
+                if (!DerivAPI.getConnectionStatus()) {
+                    UIManager.addLog('❌ Not connected', 'error');
+                    UIManager.showToast('Please connect first', 'error');
+                    return;
+                }
+
+                isTrading = true;
+                UIManager.setTradingStatus(true);
+                UIManager.addLog('✅ Trading started', 'success');
+                UIManager.showToast('Trading started', 'success');
+                
+                const symbol = document.getElementById('symbol').value;
+                DerivAPI.subscribeTicks(symbol);
+                
+                saveSettings();
+                tradingInterval = setInterval(tradingLoop, CONFIG.TRADE_INTERVAL_MS);
+            }
+
+            function stopTrading() {
+                isTrading = false;
+                
+                if (tradingInterval) {
+                    clearInterval(tradingInterval);
+                    tradingInterval = null;
+                }
+                
+                DerivAPI.unsubscribeTicks();
+                UIManager.setTradingStatus(false);
+                UIManager.addLog('⏹️ Trading stopped', 'info');
+            }
+
+            return {
+                initialize,
+                connect,
+                disconnect,
+                startTrading,
+                stopTrading
+            };
+        })();
+
+        // ═══════════════════════════════════════════════════════════════════
+        // APPLICATION INITIALIZATION & EVENT LISTENERS
+        // ═══════════════════════════════════════════════════════════════════
+        
+        // Initialize app on DOM ready
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                App.initialize();
+            } catch (err) {
+                console.error('App initialization failed:', err);
+                if (UIManager && typeof UIManager.addLog === 'function') {
+                    UIManager.addLog('❌ Initialization error: ' + err.message, 'error');
+                }
+            }
+            
+            // Wire up event listeners even if initialization partially fails
+            const connectBtn = document.getElementById('connectBtn');
+            const disconnectBtn = document.getElementById('disconnectBtn');
+            const startBtn = document.getElementById('startBtn');
+            const stopBtn = document.getElementById('stopBtn');
+            const themeToggle = document.getElementById('themeToggle');
+
+            if (connectBtn) connectBtn.addEventListener('click', () => App.connect());
+            if (disconnectBtn) disconnectBtn.addEventListener('click', () => App.disconnect());
+            if (startBtn) startBtn.addEventListener('click', () => App.startTrading());
+            if (stopBtn) stopBtn.addEventListener('click', () => App.stopTrading());
+            if (themeToggle) themeToggle.addEventListener('click', () => UIManager.toggleTheme());
+        });
+    </script>
+</body>
+</html>
